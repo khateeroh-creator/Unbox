@@ -21,15 +21,22 @@ It only extracts. It won't build, convert, patch or rebuild ISOs, and it doesn't
 
 It's also early. I've kept it small on purpose, and things will break. If one does, open an issue and tell me what happened.
 
+## Get it
+
+You've got two options:
+
+1. **Download it:** grab the ready-made IPA from the [Releases](../../releases) page
+2. **Build it yourself:** follow [the steps below](#build-it-yourself-no-mac-needed). No Mac needed, and you end up with the exact same app
+
 ## Install
 
-Unbox is shared as an **unsigned IPA**, so you need to sideload it. Any of these will sign it with your own Apple ID:
+Either way, you end up with an **unsigned IPA**, so you need to sideload it. Any of these will sign it with your own Apple ID:
 
 - [AltStore](https://altstore.io)
 - [SideStore](https://sidestore.io)
 - [Sideloadly](https://sideloadly.io)
 
-Grab `XisoExtract.ipa` from the [Releases](../../releases) page and install it. A few things to know:
+Open the IPA in one of those (whether it came from Releases or your own build) and install it. A few things to know:
 
 - A free Apple ID means the app expires after **7 days**, and you'll need to re-sign it
 - Need iOS 15 or newer
