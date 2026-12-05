@@ -6,11 +6,11 @@ targets:
   XisoExtract:
     type: application
     platform: iOS
-    sources: [XisoExtractApp.swift, XDVDFS.swift, ContentView.swift]
+    sources: [XisoExtractApp.swift, XDVDFS.swift, ContentView.swift, Assets.xcassets]
     info:
       path: Info.plist
       properties:
-        CFBundleDisplayName: Xiso Extract
+        CFBundleDisplayName: Unbox
         UILaunchScreen: {}
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
@@ -18,3 +18,4 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.xisoextract
         SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
