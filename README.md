@@ -4,7 +4,7 @@
 
 I wanted to look inside a game dump while away from my computer and couldn't find anything simple on iOS, so I built this. It does one thing, and I tried to make that one thing feel nice.
 
-<!-- Drop a screenshot or two here: ![Unbox](screenshot.png) -->
+![Unbox](IMG_0847.jpeg)
 
 ## What it does
 
