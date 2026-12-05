@@ -1,7 +1,32 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import AVFoundation
 
 private let accent = Color(red: 0.42, green: 0.93, blue: 0.58)
+
+final class MusicPlayer: ObservableObject {
+    @Published var isOn: Bool {
+        didSet { UserDefaults.standard.set(isOn, forKey: "musicOn"); apply() }
+    }
+    private var player: AVAudioPlayer?
+
+    init() {
+        isOn = UserDefaults.standard.object(forKey: "musicOn") as? Bool ?? true
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        if let url = Bundle.main.url(forResource: "music", withExtension: "wav") {
+            player = try? AVAudioPlayer(contentsOf: url)
+            player?.numberOfLoops = -1
+            player?.volume = 0.35
+            player?.prepareToPlay()
+        }
+        apply()
+    }
+
+    private func apply() {
+        if isOn { player?.play() } else { player?.pause() }
+    }
+}
 
 enum Phase {
     case idle, working, done
@@ -19,6 +44,7 @@ struct ContentView: View {
     @State private var outputPath = ""
     @State private var totalBytes: UInt64 = 0
     @State private var glow = false
+    @StateObject private var music = MusicPlayer()
 
     private var busy: Bool {
         if case .working = phase { return true }
@@ -40,6 +66,7 @@ struct ContentView: View {
             }
             .padding(24)
         }
+        .overlay(alignment: .topTrailing) { musicButton }
         .preferredColorScheme(.dark)
         .fileImporter(isPresented: $picking,
                       allowedContentTypes: [.data],
@@ -49,6 +76,20 @@ struct ContentView: View {
     }
 
     // MARK: - Pieces
+
+    private var musicButton: some View {
+        Button {
+            music.isOn.toggle()
+        } label: {
+            Image(systemName: music.isOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(accent)
+                .frame(width: 42, height: 42)
+                .background(Circle().fill(Color.white.opacity(0.08)))
+        }
+        .padding(.top, 8)
+        .padding(.trailing, 16)
+    }
 
     private var header: some View {
         VStack(spacing: 10) {
