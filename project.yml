@@ -1,0 +1,20 @@
+name: XisoExtract
+options:
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  XisoExtract:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Xiso Extract
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.xisoextract
+        SWIFT_VERSION: "5.0"
