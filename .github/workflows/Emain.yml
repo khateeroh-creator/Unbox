@@ -2,9 +2,15 @@ name: Build IPA
 on: [workflow_dispatch, push]
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
+      - name: Make icon catalog
+        run: |
+          mkdir -p Assets.xcassets/AppIcon.appiconset
+          cp icon.png Assets.xcassets/AppIcon.appiconset/icon.png
+          echo '{"info":{"author":"xcode","version":1}}' > Assets.xcassets/Contents.json
+          echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Assets.xcassets/AppIcon.appiconset/Contents.json
       - run: brew install xcodegen && xcodegen generate
       - run: |
           xcodebuild -project XisoExtract.xcodeproj -scheme XisoExtract \
