@@ -1,0 +1,25 @@
+name: Build IPA
+on: [workflow_dispatch, push]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make icon catalog
+        run: |
+          mkdir -p Assets.xcassets/AppIcon.appiconset
+          cp icon.png Assets.xcassets/AppIcon.appiconset/icon.png
+          echo '{"info":{"author":"xcode","version":1}}' > Assets.xcassets/Contents.json
+          echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Assets.xcassets/AppIcon.appiconset/Contents.json
+      - run: brew install xcodegen && xcodegen generate
+      - run: |
+          xcodebuild -project XisoExtract.xcodeproj -scheme XisoExtract \
+            -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/XisoExtract.app Payload/
+          zip -r XisoExtract.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XisoExtract-ipa
+          path: XisoExtract.ipa
