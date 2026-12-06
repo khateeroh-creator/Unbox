@@ -120,9 +120,9 @@ struct ContentView: View {
         switch phase {
         case .idle:
             VStack(spacing: 8) {
-                Text("Pick an ISO to unpack")
+                Text("Pick an ISO or a .zip to unpack")
                     .font(.headline).foregroundColor(.white)
-                Text("Extracted files are saved in the Files app under On My iPhone → Unbox.")
+                Text("Zips with an ISO inside work too. Extracted files are saved in the Files app under On My iPhone → Unbox.")
                     .font(.footnote).foregroundColor(.gray)
                     .multilineTextAlignment(.center)
             }
@@ -211,23 +211,66 @@ struct ContentView: View {
         UIApplication.shared.open(url)
     }
 
+    private func isZip(_ url: URL) -> Bool {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? h.close() }
+        let magic = try? h.read(upToCount: 4)
+        return magic == Data([0x50, 0x4B, 0x03, 0x04])
+    }
+
+    private static func checkSpace(needed: UInt64) throws {
+        let values = try? FileManager.default.temporaryDirectory
+            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        if let free = values?.volumeAvailableCapacityForImportantUsage,
+           UInt64(max(free, 0)) < needed + needed / 20 {
+            throw ZipError.noSpace(needed: needed, free: UInt64(max(free, 0)))
+        }
+    }
+
     private func run(_ url: URL) {
         phase = .working
-        progress = 0; filesDone = 0; filesTotal = 0; currentFile = "Reading ISO…"
+        progress = 0; filesDone = 0; filesTotal = 0; currentFile = "Reading…"
         isoName = url.deletingPathExtension().lastPathComponent
 
         DispatchQueue.global(qos: .userInitiated).async {
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
+            var tempISO: URL?
+            defer { if let t = tempISO { try? FileManager.default.removeItem(at: t) } }
             do {
-                let reader = try XisoReader(url: url)
+                var isoURL = url
+                var baseName = url.deletingPathExtension().lastPathComponent
+
+                if isZip(url) {
+                    let zip = try ZipReader(url: url)
+                    let entry = try zip.findISO()
+                    let shown = (entry.name as NSString).lastPathComponent
+                    baseName = (shown as NSString).deletingPathExtension
+                    try Self.checkSpace(needed: entry.size)
+                    let tmp = FileManager.default.temporaryDirectory
+                        .appendingPathComponent(UUID().uuidString + ".iso")
+                    tempISO = tmp
+                    let nm = baseName
+                    DispatchQueue.main.async {
+                        isoName = nm
+                        currentFile = "Unzipping \(shown)…"
+                        progress = 0
+                    }
+                    try zip.extract(entry, to: tmp) { f in
+                        DispatchQueue.main.async { progress = f }
+                    }
+                    isoURL = tmp
+                    DispatchQueue.main.async { progress = 0; currentFile = "Reading ISO…" }
+                }
+
+                let reader = try XisoReader(url: isoURL)
                 let entries = try reader.listAll()
                 let files = entries.filter { !$0.isDir }
                 let bytes = files.reduce(UInt64(0)) { $0 + UInt64($1.size) }
                 let total = max(bytes, 1)
 
                 let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-                let dest = docs.appendingPathComponent(url.deletingPathExtension().lastPathComponent)
+                let dest = docs.appendingPathComponent(baseName)
                 try? FileManager.default.removeItem(at: dest)
                 try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
 

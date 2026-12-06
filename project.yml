@@ -6,7 +6,7 @@ targets:
   XisoExtract:
     type: application
     platform: iOS
-    sources: [XisoExtractApp.swift, XDVDFS.swift, ContentView.swift, Assets.xcassets, music.wav]
+    sources: [XisoExtractApp.swift, XDVDFS.swift, ZipReader.swift, ContentView.swift, Assets.xcassets, music.wav]
     info:
       path: Info.plist
       properties:
