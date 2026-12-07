@@ -4,11 +4,13 @@
 
 I wanted to look inside a game dump while away from my computer and couldn't find anything simple on iOS, so I built this. It does one thing, and I tried to make that one thing feel nice.
 
-![Unbox](IMG_0847.jpeg)
+<!-- Drop a screenshot or two here: ![Unbox](screenshot.png) -->
 
 ## What it does
 
 - Pick an ISO from the Files app and it extracts everything, keeping the original folder structure
+- Works on a **.zip** with an ISO inside too, no need to unzip it first
+- **Convert to ZAR**: turns an ISO into a compressed `.zar` archive (zstd) that Xenia Canary can load
 - Handles regular Xbox ISOs (XDVDFS) and full Xbox 360 dumps by checking the usual game-partition offsets
 - Reads the file in small chunks, so a multi-gigabyte ISO shouldn't blow up your RAM
 - Live progress ring that shows the current file and how many are done
@@ -17,7 +19,7 @@ I wanted to look inside a game dump while away from my computer and couldn't fin
 
 ## What it doesn't do
 
-It only extracts. It won't build, convert, patch or rebuild ISOs, and it doesn't touch GOD or STFS packages. It's meant for dumps of games you own.
+It extracts ISOs and converts them to ZAR. It won't rebuild, patch or convert to other formats (no Games on Demand yet), it can't open existing `.zar` files, and it doesn't touch STFS packages. It's meant for dumps of games you own.
 
 It's also early. I've kept it small on purpose, and things will break. If one does, open an issue and tell me what happened.
 

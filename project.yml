@@ -2,11 +2,18 @@ name: XisoExtract
 options:
   deploymentTarget:
     iOS: "15.0"
+packages:
+  zstd:
+    url: https://github.com/facebook/zstd
+    from: 1.5.7
 targets:
   XisoExtract:
     type: application
     platform: iOS
-    sources: [XisoExtractApp.swift, XDVDFS.swift, ZipReader.swift, ContentView.swift, Assets.xcassets, music.wav]
+    dependencies:
+      - package: zstd
+        product: libzstd
+    sources: [XisoExtractApp.swift, XDVDFS.swift, ZipReader.swift, ZarWriter.swift, IntroView.swift, ContentView.swift, Assets.xcassets, music.wav, intro.wav]
     info:
       path: Info.plist
       properties:

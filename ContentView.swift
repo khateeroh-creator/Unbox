@@ -9,6 +9,8 @@ final class MusicPlayer: ObservableObject {
         didSet { UserDefaults.standard.set(isOn, forKey: "musicOn"); apply() }
     }
     private var player: AVAudioPlayer?
+    private var intro: AVAudioPlayer?
+    private var started = false
 
     init() {
         isOn = UserDefaults.standard.object(forKey: "musicOn") as? Bool ?? true
@@ -20,13 +22,33 @@ final class MusicPlayer: ObservableObject {
             player?.volume = 0.35
             player?.prepareToPlay()
         }
-        apply()
+        if let url = Bundle.main.url(forResource: "intro", withExtension: "wav") {
+            intro = try? AVAudioPlayer(contentsOf: url)
+            intro?.volume = 0.85
+            intro?.prepareToPlay()
+        }
+    }
+
+    func playIntro() { if isOn { intro?.play() } }
+    func stopIntro() { intro?.stop() }
+
+    /// Called when the intro ends: fades the background loop in.
+    func begin() {
+        started = true
+        if isOn {
+            player?.volume = 0
+            player?.play()
+            player?.setVolume(0.35, fadeDuration: 2.0)
+        }
     }
 
     private func apply() {
+        guard started else { return }
         if isOn { player?.play() } else { player?.pause() }
     }
 }
+
+enum Mode { case extract, zar }
 
 enum Phase {
     case idle, working, done
@@ -44,6 +66,9 @@ struct ContentView: View {
     @State private var outputPath = ""
     @State private var totalBytes: UInt64 = 0
     @State private var glow = false
+    @State private var pendingMode: Mode = .extract
+    @State private var doneTitle = ""
+    @State private var doneDetail = ""
     @StateObject private var music = MusicPlayer()
 
     private var busy: Bool {
@@ -51,7 +76,22 @@ struct ContentView: View {
         return false
     }
 
+    @State private var showIntro = true
+
     var body: some View {
+        ZStack {
+            mainView
+            if showIntro {
+                IntroView(music: music) {
+                    showIntro = false
+                    music.begin()
+                }
+                .zIndex(1)
+            }
+        }
+    }
+
+    private var mainView: some View {
         ZStack {
             LinearGradient(colors: [Color(red: 0.02, green: 0.08, blue: 0.04), .black],
                            startPoint: .top, endPoint: .bottom)
@@ -62,7 +102,7 @@ struct ContentView: View {
                 header
                 card
                 Spacer(minLength: 8)
-                chooseButton
+                actionButtons
             }
             .padding(24)
         }
@@ -71,7 +111,7 @@ struct ContentView: View {
         .fileImporter(isPresented: $picking,
                       allowedContentTypes: [.data],
                       allowsMultipleSelection: false) { result in
-            if case .success(let urls) = result, let url = urls.first { run(url) }
+            if case .success(let urls) = result, let url = urls.first { run(url, mode: pendingMode) }
         }
     }
 
@@ -109,7 +149,7 @@ struct ContentView: View {
             Text("Unbox")
                 .font(.system(size: 40, weight: .heavy, design: .rounded))
                 .foregroundColor(.white)
-            Text("Xbox & Xbox 360 ISO extractor")
+            Text("Extract or convert Xbox & Xbox 360 ISOs")
                 .font(.subheadline)
                 .foregroundColor(.gray)
         }
@@ -120,9 +160,9 @@ struct ContentView: View {
         switch phase {
         case .idle:
             VStack(spacing: 8) {
-                Text("Pick an ISO or a .zip to unpack")
+                Text("Pick an ISO (or a .zip with one inside)")
                     .font(.headline).foregroundColor(.white)
-                Text("Zips with an ISO inside work too. Extracted files are saved in the Files app under On My iPhone → Unbox.")
+                Text("Extract it into folders, or convert it to a .zar archive for Xenia Canary. Everything is saved in the Files app under On My iPhone → Unbox.")
                     .font(.footnote).foregroundColor(.gray)
                     .multilineTextAlignment(.center)
             }
@@ -150,9 +190,9 @@ struct ContentView: View {
             VStack(spacing: 10) {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 44)).foregroundColor(accent)
-                Text("Extracted \(filesTotal) files")
+                Text(doneTitle)
                     .font(.headline).foregroundColor(.white)
-                Text("\(ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file)) saved to Unbox/\(isoName)")
+                Text(doneDetail)
                     .font(.footnote).foregroundColor(.gray)
                     .multilineTextAlignment(.center)
                 Button("Open in Files") { openInFiles() }
@@ -164,7 +204,7 @@ struct ContentView: View {
             VStack(spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 40)).foregroundColor(.orange)
-                Text("Couldn't extract")
+                Text("Something went wrong")
                     .font(.headline).foregroundColor(.white)
                 Text(message)
                     .font(.footnote).foregroundColor(.gray)
@@ -187,20 +227,42 @@ struct ContentView: View {
             )
     }
 
-    private var chooseButton: some View {
-        Button {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            picking = true
-        } label: {
-            Text(busy ? "Extracting…" : "Choose ISO")
-                .font(.system(size: 18, weight: .bold, design: .rounded))
-                .foregroundColor(.black)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(accent.opacity(busy ? 0.4 : 1))
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    private var actionButtons: some View {
+        VStack(spacing: 12) {
+            Button {
+                start(.extract)
+            } label: {
+                Text(busy ? "Working…" : "Extract ISO")
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundColor(.black)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                    .background(accent.opacity(busy ? 0.4 : 1))
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+            .disabled(busy)
+
+            Button {
+                start(.zar)
+            } label: {
+                Text("Convert to ZAR")
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundColor(accent.opacity(busy ? 0.4 : 1))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 15)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(accent.opacity(busy ? 0.3 : 0.8), lineWidth: 1.5)
+                    )
+            }
+            .disabled(busy)
         }
-        .disabled(busy)
+    }
+
+    private func start(_ mode: Mode) {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        pendingMode = mode
+        picking = true
     }
 
     // MARK: - Actions
@@ -227,7 +289,7 @@ struct ContentView: View {
         }
     }
 
-    private func run(_ url: URL) {
+    private func run(_ url: URL, mode: Mode) {
         phase = .working
         progress = 0; filesDone = 0; filesTotal = 0; currentFile = "Reading…"
         isoName = url.deletingPathExtension().lastPathComponent
@@ -236,6 +298,7 @@ struct ContentView: View {
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
             var tempISO: URL?
+            var partial: URL?
             defer { if let t = tempISO { try? FileManager.default.removeItem(at: t) } }
             do {
                 var isoURL = url
@@ -268,44 +331,81 @@ struct ContentView: View {
                 let files = entries.filter { !$0.isDir }
                 let bytes = files.reduce(UInt64(0)) { $0 + UInt64($1.size) }
                 let total = max(bytes, 1)
-
                 let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-                let dest = docs.appendingPathComponent(baseName)
-                try? FileManager.default.removeItem(at: dest)
-                try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+                let fmt = { (n: UInt64) in ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file) }
 
                 DispatchQueue.main.async {
                     filesTotal = files.count
                     totalBytes = bytes
                 }
 
-                var done: UInt64 = 0
-                var count = 0
-                for e in entries {
-                    let target = dest.appendingPathComponent(e.path)
-                    if e.isDir {
-                        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-                        continue
-                    }
-                    let name = (e.path as NSString).lastPathComponent
-                    DispatchQueue.main.async { currentFile = name }
-                    try reader.copyFile(e, to: target) { n in
-                        done += n
-                        let p = Double(done) / Double(total)
-                        DispatchQueue.main.async { progress = p }
-                    }
-                    count += 1
-                    let c = count
-                    DispatchQueue.main.async { filesDone = c }
-                }
+                switch mode {
+                case .extract:
+                    let dest = docs.appendingPathComponent(baseName)
+                    try? FileManager.default.removeItem(at: dest)
+                    try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
 
-                DispatchQueue.main.async {
-                    outputPath = dest.path
-                    progress = 1
-                    phase = .done
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    var done: UInt64 = 0
+                    var count = 0
+                    for e in entries {
+                        let target = dest.appendingPathComponent(e.path)
+                        if e.isDir {
+                            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+                            continue
+                        }
+                        let name = (e.path as NSString).lastPathComponent
+                        DispatchQueue.main.async { currentFile = name }
+                        try reader.copyFile(e, to: target) { n in
+                            done += n
+                            let p = Double(done) / Double(total)
+                            DispatchQueue.main.async { progress = p }
+                        }
+                        count += 1
+                        let c = count
+                        DispatchQueue.main.async { filesDone = c }
+                    }
+                    let title = "Extracted \(files.count) files"
+                    let detail = "\(fmt(bytes)) saved to Unbox/\(baseName)"
+                    DispatchQueue.main.async {
+                        outputPath = dest.path
+                        doneTitle = title; doneDetail = detail
+                        progress = 1
+                        phase = .done
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    }
+
+                case .zar:
+                    let dest = docs.appendingPathComponent(baseName + ".zar")
+                    try? FileManager.default.removeItem(at: dest)
+                    partial = dest
+
+                    var count = 0
+                    let size = try convertISOToZar(reader: reader, entries: entries, dest: dest,
+                        onFile: { name in
+                            count += 1
+                            let c = count
+                            DispatchQueue.main.async { currentFile = name; filesDone = c }
+                        },
+                        onProgress: { p in
+                            DispatchQueue.main.async { progress = p }
+                        })
+                    partial = nil
+
+                    let title = "Created \(baseName).zar"
+                    var detail = "\(fmt(size)) from \(fmt(bytes)) of game data"
+                    if !ZarWriter.compressionAvailable {
+                        detail += ". Not compressed: zstd isn't included in this build."
+                    }
+                    DispatchQueue.main.async {
+                        outputPath = docs.path
+                        doneTitle = title; doneDetail = detail
+                        progress = 1
+                        phase = .done
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    }
                 }
             } catch {
+                if let p = partial { try? FileManager.default.removeItem(at: p) }
                 DispatchQueue.main.async {
                     phase = .failed(error.localizedDescription)
                     UINotificationFeedbackGenerator().notificationOccurred(.error)

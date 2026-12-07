@@ -109,6 +109,20 @@ final class XisoReader {
         }
     }
 
+    /// Streams a file's bytes in 1 MB chunks (used by the ZAR converter).
+    func forEachChunk(_ e: XEntry, body: (Data) throws -> Void) throws {
+        try fh.seek(toOffset: base + UInt64(e.sector) * Self.sectorSize)
+        var remaining = UInt64(e.size)
+        while remaining > 0 {
+            try autoreleasepool {
+                let n = Int(min(remaining, 1 << 20))
+                guard let chunk = try fh.read(upToCount: n), !chunk.isEmpty else { throw XisoError.corrupt }
+                remaining -= UInt64(chunk.count)
+                try body(chunk)
+            }
+        }
+    }
+
     func copyFile(_ e: XEntry, to dest: URL, progress: (UInt64) -> Void) throws {
         FileManager.default.createFile(atPath: dest.path, contents: nil)
         let out = try FileHandle(forWritingTo: dest)
