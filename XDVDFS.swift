@@ -30,7 +30,7 @@ extension Data {
 
 final class XisoReader {
     private let fh: FileHandle
-    private var base: UInt64 = 0
+    private(set) var base: UInt64 = 0
     private var rootSector: UInt32 = 0
     private var rootSize: UInt32 = 0
     private static let sectorSize: UInt64 = 2048
@@ -57,6 +57,28 @@ final class XisoReader {
     private func read(at offset: UInt64, count: Int) throws -> Data? {
         try fh.seek(toOffset: offset)
         return try fh.read(upToCount: count)
+    }
+
+    var layoutName: String {
+        switch base {
+        case 0: return "Raw XISO (data only)"
+        case 0x18300000: return "XGD1 (original Xbox) full dump"
+        case 0xFD90000: return "XGD2 (Xbox 360) full dump"
+        case 0x2090000, 0x2080000: return "XGD3 (Xbox 360) full dump"
+        default: return "Game partition at 0x" + String(base, radix: 16, uppercase: true)
+        }
+    }
+
+    /// Reads up to `count` bytes from the start of a file inside the ISO.
+    func readBytes(_ e: XEntry, count: Int) -> Data? {
+        let n = Int(min(UInt64(count), UInt64(e.size)))
+        guard n > 0 else { return nil }
+        do {
+            try fh.seek(toOffset: base + UInt64(e.sector) * Self.sectorSize)
+            return try fh.read(upToCount: n)
+        } catch {
+            return nil
+        }
     }
 
     func listAll() throws -> [XEntry] {

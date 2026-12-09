@@ -124,6 +124,32 @@ final class ZipReader {
         return best
     }
 
+    // MARK: - Extract everything
+
+    /// Extracts every file in the zip into `dir`. Returns how many files were written.
+    func extractAll(to dir: URL, progress: (Double, String) -> Void) throws -> Int {
+        let list = try entries().filter { !$0.name.hasSuffix("/") }
+        let total = Double(max(list.reduce(UInt64(0)) { $0 + $1.size }, 1))
+        var done: UInt64 = 0
+        var count = 0
+        for e in list {
+            if e.encrypted { throw ZipError.unsupported("password protection") }
+            let parts = e.name.split(separator: "/").map(String.init)
+                .filter { $0 != ".." && $0 != "." && !$0.isEmpty }
+            guard let last = parts.last else { continue }
+            var folder = dir
+            for p in parts.dropLast() { folder.appendPathComponent(p) }
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let base = done
+            try extract(e, to: folder.appendingPathComponent(last)) { f in
+                progress((Double(base) + f * Double(e.size)) / total, last)
+            }
+            done += e.size
+            count += 1
+        }
+        return count
+    }
+
     // MARK: - Extraction
 
     func extract(_ e: ZipEntry, to dest: URL, progress: (Double) -> Void) throws {

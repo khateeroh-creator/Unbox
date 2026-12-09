@@ -1,4 +1,4 @@
-name: XisoExtract
+name: Unbox
 options:
   deploymentTarget:
     iOS: "15.0"
@@ -7,17 +7,19 @@ packages:
     url: https://github.com/facebook/zstd
     from: 1.5.7
 targets:
-  XisoExtract:
+  Unbox:
     type: application
     platform: iOS
     dependencies:
       - package: zstd
         product: libzstd
-    sources: [XisoExtractApp.swift, XDVDFS.swift, ZipReader.swift, ZarWriter.swift, IntroView.swift, ContentView.swift, Assets.xcassets, music.wav, intro.wav]
+    sources: [AboutView.swift, Engine.swift, HomeView.swift, IntroView.swift, Music.swift, RootView.swift, SettingsView.swift, Theme.swift, ToolHash.swift, ToolHex.swift, ToolISOInfo.swift, ToolIdentify.swift, ToolLibrary.swift, ToolPatch.swift, ToolSTFS.swift, ToolSplitJoin.swift, ToolUnzip.swift, ToolZar.swift, ToolsView.swift, UnboxApp.swift, Utils.swift, XDVDFS.swift, ZarWriter.swift, ZipReader.swift, Assets.xcassets, music.wav, intro.wav]
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: Unbox
+        CFBundleShortVersionString: "2.0"
+        CFBundleVersion: "20"
         UILaunchScreen: {}
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true

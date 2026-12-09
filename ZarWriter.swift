@@ -39,6 +39,8 @@ final class ZarWriter {
         #endif
     }
 
+    static var level: Int32 = 6
+
     private let out: FileHandle
     private var hasher = SHA256()
     private var block = [UInt8](repeating: 0, count: ZarWriter.blockSize)
@@ -86,9 +88,10 @@ final class ZarWriter {
 
     private func compressCurrentBlock() -> Int? {
         #if canImport(libzstd)
+        let lvl = Self.level
         let n: Int = block.withUnsafeBytes { (src: UnsafeRawBufferPointer) -> Int in
             scratch.withUnsafeMutableBytes { (dst: UnsafeMutableRawBufferPointer) -> Int in
-                ZSTD_compress(dst.baseAddress, dst.count, src.baseAddress, Self.blockSize, 6)
+                ZSTD_compress(dst.baseAddress, dst.count, src.baseAddress, Self.blockSize, lvl)
             }
         }
         if ZSTD_isError(n) != 0 || n >= Self.blockSize { return nil }

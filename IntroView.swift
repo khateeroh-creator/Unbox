@@ -1,9 +1,9 @@
 import SwiftUI
 
-private let introGreen = Color(red: 0.42, green: 0.93, blue: 0.58)
 
 /// Splash screen: spinning disc, expanding rings, letters popping in, with a short sound.
 struct IntroView: View {
+    @Environment(\.accent) private var introGreen
     let music: MusicPlayer
     let onFinish: () -> Void
 
